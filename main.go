@@ -2,12 +2,14 @@ package main
 
 import (
 	"log"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
 	"github.com/aslamabdika18/gocatering/config"
 	"github.com/aslamabdika18/gocatering/database"
+	"github.com/aslamabdika18/gocatering/modules/category"
 )
 
 func main() {
@@ -30,10 +32,18 @@ func main() {
 	router := gin.Default()
 
 	router.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{
+		c.JSON(http.StatusOK, gin.H{
 			"message": "GoCatering API is running",
 		})
 	})
+
+	api := router.Group("/api")
+
+	categoryRepository := category.NewRepository(db)
+	categoryUsecase := category.NewUsecase(categoryRepository)
+	categoryHandler := category.NewHandler(categoryUsecase)
+
+	category.RegisterRoutes(api, categoryHandler)
 
 	log.Printf("GoCatering running on :%s", cfg.Port)
 
