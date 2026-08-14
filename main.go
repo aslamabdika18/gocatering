@@ -1,19 +1,20 @@
 package main
 
 import (
-	"fmt"
 	"log"
+
+	"github.com/joho/godotenv"
 
 	"github.com/aslamabdika18/gocatering/config"
 	"github.com/aslamabdika18/gocatering/database"
 )
 
 func main() {
-	cfg := config.Load()
-
-	if cfg.Port == "" {
-		log.Fatal("PORT is required")
+	if err := godotenv.Load(); err != nil {
+		log.Println("warning: .env file not found, using environment variables")
 	}
+
+	cfg := config.Load()
 
 	db, err := database.Connect(cfg)
 	if err != nil {
@@ -21,6 +22,9 @@ func main() {
 	}
 	defer db.Close()
 
-	fmt.Printf("GoCatering is running on port %s\n", cfg.Port)
-	fmt.Println("Database connected successfully")
+	if err := database.Migrate(db); err != nil {
+		log.Fatal(err)
+	}
+
+	log.Printf("GoCatering running on :%s", cfg.Port)
 }
