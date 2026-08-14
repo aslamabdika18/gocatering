@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 
+	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
 	"github.com/aslamabdika18/gocatering/config"
@@ -26,5 +27,17 @@ func main() {
 		log.Fatal(err)
 	}
 
+	router := gin.Default()
+
+	router.GET("/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{
+			"message": "GoCatering API is running",
+		})
+	})
+
 	log.Printf("GoCatering running on :%s", cfg.Port)
+
+	if err := router.Run(":" + cfg.Port); err != nil {
+		log.Fatal(err)
+	}
 }
