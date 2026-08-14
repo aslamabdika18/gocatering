@@ -23,7 +23,7 @@ CREATE TABLE menu_items (
     category_id INTEGER NOT NULL REFERENCES categories(id),
     name VARCHAR(150) NOT NULL,
     description TEXT,
-    price NUMERIC(12, 2) NOT NULL,
+    price BIGINT NOT NULL,
     stock INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -34,7 +34,7 @@ CREATE TABLE orders (
     user_id INTEGER NOT NULL REFERENCES users(id),
     order_date DATE NOT NULL DEFAULT CURRENT_DATE,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    total_price NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    total_price BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -44,7 +44,7 @@ CREATE TABLE order_items (
     order_id INTEGER NOT NULL REFERENCES orders(id),
     menu_item_id INTEGER NOT NULL REFERENCES menu_items(id),
     qty INTEGER NOT NULL,
-    subtotal NUMERIC(12, 2) NOT NULL,
+    subtotal BIGINT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
