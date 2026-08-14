@@ -3,11 +3,11 @@ services:
     image: postgres:14.23-alpine3.24
     container_name: gocatering-postgres
     environment:
-      POSTGRES_USER: gocatering
-      POSTGRES_PASSWORD: gocatering123
-      POSTGRES_DB: gocatering_db
+      POSTGRES_USER: ${PGUSER}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+      POSTGRES_DB: ${PGDATABASE}
     ports:
-      - "5432:5432"
+      - "${PGPORT}:5432"
     volumes:
       - gocatering_pgdata:/var/lib/postgresql/data
 

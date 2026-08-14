@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/aslamabdika18/gocatering/config"
+	"github.com/aslamabdika18/gocatering/database"
 )
 
 func main() {
@@ -14,5 +15,12 @@ func main() {
 		log.Fatal("PORT is required")
 	}
 
+	db, err := database.Connect(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
 	fmt.Printf("GoCatering is running on port %s\n", cfg.Port)
+	fmt.Println("Database connected successfully")
 }
