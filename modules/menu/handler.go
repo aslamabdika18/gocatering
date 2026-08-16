@@ -21,6 +21,20 @@ func NewHandler(usecase *Usecase) *Handler {
 	}
 }
 
+// Create godoc
+// @Summary Create menu
+// @Description Create a new menu.
+// @Tags Menus
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body CreateRequest true "Menu data"
+// @Success 201 {object} Menu
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /menus [post]
 func (h *Handler) Create(c *gin.Context) {
 	var req CreateRequest
 
@@ -50,6 +64,14 @@ func (h *Handler) Create(c *gin.Context) {
 	c.JSON(http.StatusCreated, menu)
 }
 
+// FindAll godoc
+// @Summary Get menus
+// @Description Get all menus.
+// @Tags Menus
+// @Produce json
+// @Success 200 {array} Menu
+// @Failure 500 {object} map[string]string
+// @Router /menus [get]
 func (h *Handler) FindAll(c *gin.Context) {
 	menus, err := h.usecase.FindAll()
 	if err != nil {
@@ -62,6 +84,17 @@ func (h *Handler) FindAll(c *gin.Context) {
 	c.JSON(http.StatusOK, menus)
 }
 
+// FindByID godoc
+// @Summary Get menu
+// @Description Get menu by ID.
+// @Tags Menus
+// @Produce json
+// @Param id path int true "Menu ID"
+// @Success 200 {object} Menu
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /menus/{id} [get]
 func (h *Handler) FindByID(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
@@ -89,6 +122,22 @@ func (h *Handler) FindByID(c *gin.Context) {
 	c.JSON(http.StatusOK, menu)
 }
 
+// Update godoc
+// @Summary Update menu
+// @Description Partially update a menu.
+// @Tags Menus
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path int true "Menu ID"
+// @Param request body UpdateRequest true "Menu update data"
+// @Success 200 {object} Menu
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /menus/{id} [patch]
 func (h *Handler) Update(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
@@ -144,6 +193,20 @@ func (h *Handler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, menu)
 }
 
+// Delete godoc
+// @Summary Delete menu
+// @Description Delete a menu.
+// @Tags Menus
+// @Security BearerAuth
+// @Produce json
+// @Param id path int true "Menu ID"
+// @Success 204
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /menus/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {

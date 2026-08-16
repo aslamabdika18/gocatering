@@ -21,6 +21,20 @@ func NewHandler(usecase *Usecase) *Handler {
 	}
 }
 
+// Create godoc
+// @Summary Create category
+// @Description Create a new category.
+// @Tags Categories
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param request body CreateRequest true "Category data"
+// @Success 201 {object} Category
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /categories [post]
 func (h *Handler) Create(c *gin.Context) {
 	var req CreateRequest
 
@@ -50,6 +64,14 @@ func (h *Handler) Create(c *gin.Context) {
 	c.JSON(http.StatusCreated, category)
 }
 
+// FindAll godoc
+// @Summary Get categories
+// @Description Get all categories.
+// @Tags Categories
+// @Produce json
+// @Success 200 {array} Category
+// @Failure 500 {object} map[string]string
+// @Router /categories [get]
 func (h *Handler) FindAll(c *gin.Context) {
 	categories, err := h.usecase.FindAll()
 	if err != nil {
@@ -62,6 +84,17 @@ func (h *Handler) FindAll(c *gin.Context) {
 	c.JSON(http.StatusOK, categories)
 }
 
+// FindByID godoc
+// @Summary Get category
+// @Description Get category by ID.
+// @Tags Categories
+// @Produce json
+// @Param id path int true "Category ID"
+// @Success 200 {object} Category
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /categories/{id} [get]
 func (h *Handler) FindByID(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
@@ -89,6 +122,22 @@ func (h *Handler) FindByID(c *gin.Context) {
 	c.JSON(http.StatusOK, category)
 }
 
+// Update godoc
+// @Summary Update category
+// @Description Partially update a category.
+// @Tags Categories
+// @Security BearerAuth
+// @Accept json
+// @Produce json
+// @Param id path int true "Category ID"
+// @Param request body UpdateRequest true "Category update data"
+// @Success 200 {object} Category
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /categories/{id} [patch]
 func (h *Handler) Update(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
@@ -140,6 +189,20 @@ func (h *Handler) Update(c *gin.Context) {
 	c.JSON(http.StatusOK, category)
 }
 
+// Delete godoc
+// @Summary Delete category
+// @Description Delete a category.
+// @Tags Categories
+// @Security BearerAuth
+// @Produce json
+// @Param id path int true "Category ID"
+// @Success 204
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 500 {object} map[string]string
+// @Router /categories/{id} [delete]
 func (h *Handler) Delete(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {

@@ -7,6 +7,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+
+	_ "github.com/aslamabdika18/gocatering/docs"
 
 	"github.com/aslamabdika18/gocatering/config"
 	"github.com/aslamabdika18/gocatering/database"
@@ -19,6 +23,18 @@ import (
 	"github.com/aslamabdika18/gocatering/modules/user"
 )
 
+// @title GoCatering API
+// @version 1.0
+// @description REST API untuk manajemen bisnis catering.
+// @description Menyediakan authentication, authorization, category, menu, order, dan payment method management.
+//
+// @host localhost:8080
+// @BasePath /api
+//
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Masukkan token JWT dengan format: Bearer {token}
 func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("warning: .env file not found, using environment variables")
@@ -48,7 +64,15 @@ func main() {
 	}
 
 	router := gin.Default()
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
+	// Health godoc
+	// @Summary Health check
+	// @Description Check whether the API is running.
+	// @Tags System
+	// @Produce json
+	// @Success 200 {object} map[string]string
+	// @Router /health [get]
 	router.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"message": "GoCatering API is running",

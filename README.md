@@ -1,7 +1,7 @@
 # GoCatering
 # 🍱 Catering Management REST API
 
-REST API untuk pengelolaan bisnis katering — mulai dari manajemen kategori & menu, hingga proses pemesanan (order) oleh pelanggan. Dibangun dengan Go (Gin) dan PostgreSQL, mengikuti prinsip clean architecture (handler → usecase → repository) yang dipisah per domain/modul.
+REST API untuk pengelolaan bisnis katering — mulai dari manajemen kategori & menu, autentikasi pengguna, hingga proses pemesanan oleh pelanggan. Dibangun dengan Go (Gin) dan PostgreSQL, dengan struktur modular per domain menggunakan pola handler → usecase → repository.
 
 ![Go Version](https://img.shields.io/badge/Go-1.26.3-00ADD8?logo=go)
 ![Gin](https://img.shields.io/badge/Framework-Gin-008ECF)
@@ -20,8 +20,7 @@ REST API untuk pengelolaan bisnis katering — mulai dari manajemen kategori & m
 - [Instalasi & Menjalankan Secara Lokal](#-instalasi--menjalankan-secara-lokal)
 - [Environment Variables](#-environment-variables)
 - [Database Migration](#-database-migration)
-- [Autentikasi](#-autentikasi)
-- [Dokumentasi API (Swagger)](#-dokumentasi-api-swagger)
+- [Autentikasi & Otorisasi](#-autentikasi--otorisasi)
 - [Daftar Endpoint](#-daftar-endpoint)
 - [Deployment](#-deployment)
 - [Roadmap](#-roadmap)
@@ -33,24 +32,33 @@ REST API untuk pengelolaan bisnis katering — mulai dari manajemen kategori & m
 
 ## 📖 Tentang Project
 
-**Catering Management REST API** dirancang untuk membantu proses operasional bisnis katering secara terstruktur dan aman melalui REST API yang dapat diakses oleh client (web/mobile). Sistem ini mengelola dua peran utama:
+**GoCatering** adalah REST API untuk membantu operasional bisnis katering melalui API yang dapat digunakan oleh client web/mobile.
+
+Sistem saat ini memiliki dua role utama:
 
 | Role | Deskripsi | Hak Akses |
 |---|---|---|
-| **Admin** | Pengelola katering | Kelola kategori, menu, lihat & update semua order, kelola data master |
-| **Customer** | Pelanggan yang memesan katering | Register, login, lihat menu, membuat order, melihat order miliknya sendiri |
+| **Admin** | Pengelola katering | Kelola kategori, menu, payment method, melihat semua order, dan memperbarui status order |
+| **Customer** | Pelanggan | Register, login, melihat data publik, membuat order, dan melihat order miliknya sendiri |
+
+User yang melakukan registrasi publik selalu dibuat sebagai `customer`. Role `admin` tidak dapat dipilih dari request register.
 
 ---
 
 ## ✨ Fitur
 
-- 🔐 Autentikasi & otorisasi berbasis JWT
-- 🗂️ CRUD Kategori Menu
-- 🍽️ CRUD Menu Item
-- 🧾 Proses pemesanan (Order & Order Item) dengan perhitungan subtotal & total otomatis
-- 💳 CRUD Metode Pembayaran (data master tanpa relasi)
-- 📦 Response API konsisten dalam format JSON, termasuk penanganan error
-- 📄 Dokumentasi API lengkap (README + Swagger)
+- 🔐 Register & login menggunakan JWT
+- 🛡️ Authorization berdasarkan role (`admin` / `customer`)
+- 👤 Admin bootstrap melalui environment variables
+- 🗂️ CRUD kategori
+- 🍽️ CRUD menu
+- 🧾 Order & order item dengan perhitungan subtotal dan total otomatis
+- 📦 Validasi dan pengurangan stock saat membuat order
+- 🔒 Customer hanya dapat melihat order miliknya sendiri
+- 💳 CRUD payment method
+- 🗄️ Database migration otomatis saat aplikasi start
+- 📄 Response API dalam format JSON dengan penanganan error
+- 🧱 Struktur modular handler → usecase → repository
 
 ---
 
@@ -63,9 +71,11 @@ REST API untuk pengelolaan bisnis katering — mulai dari manajemen kategori & m
 | Database | PostgreSQL |
 | DB Driver | `database/sql` + [`lib/pq`](https://github.com/lib/pq) |
 | Env Loader | [`godotenv`](https://github.com/joho/godotenv) |
-| Auth | JWT |
+| Validation | [`go-playground/validator`](https://github.com/go-playground/validator) |
+| Authentication | [`golang-jwt/jwt`](https://github.com/golang-jwt/jwt) |
+| Password Hashing | `golang.org/x/crypto/bcrypt` |
+| Migration | `rubenv/sql-migrate` |
 | Deployment | Railway |
-| API Docs | Swagger |
 | Version Control | Git & GitHub |
 
 ---
@@ -85,63 +95,97 @@ erDiagram
         string email
         string password
         string role
+        timestamptz created_at
+        timestamptz updated_at
     }
+
     CATEGORIES {
         int id PK
         string name
         string description
+        timestamptz created_at
+        timestamptz updated_at
     }
+
     MENU_ITEMS {
         int id PK
         int category_id FK
         string name
         string description
-        decimal price
+        bigint price
         int stock
+        timestamptz created_at
+        timestamptz updated_at
     }
+
     ORDERS {
         int id PK
         int user_id FK
         date order_date
         string status
-        decimal total_price
+        bigint total_price
+        timestamptz created_at
+        timestamptz updated_at
     }
+
     ORDER_ITEMS {
         int id PK
         int order_id FK
         int menu_item_id FK
         int qty
-        decimal subtotal
+        bigint subtotal
+        timestamptz created_at
+        timestamptz updated_at
     }
+
     PAYMENT_METHODS {
         int id PK
         string name
         boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
     }
 ```
 
 > `payment_methods` merupakan tabel master data yang sengaja tidak berelasi ke tabel lain.
 
-**Relasi:**
+### Relasi
+
 - `users` 1—N `orders`
 - `categories` 1—N `menu_items`
 - `orders` 1—N `order_items`
 - `menu_items` 1—N `order_items`
 
+### Catatan Harga
+
+Field harga menggunakan `BIGINT` di PostgreSQL dan `int64` di Go.
+
+Contoh:
+
+```text
+10500 = Rp10.500
+```
+
+Pendekatan ini menyimpan nominal Rupiah sebagai bilangan bulat sehingga tidak menggunakan floating-point untuk nilai uang.
+
 ---
 
 ## 📁 Struktur Folder
 
-```
+```text
 gocatering/
 ├── main.go
 ├── config/
-│   └── config.go            # koneksi Postgres, load .env
+│   └── config.go
 ├── database/
-│   └── migrate.go           # menjalankan migration
+│   ├── migrate.go
+│   ├── postgres.go
+│   ├── seed/
+│   │   └── admin.go
+│   └── sql_migrations/
+│       └── 001_create_tables.sql
 ├── middleware/
-│   └── auth.go              # JWT middleware
-├── migrations/               # SQL migration per tabel
+│   └── auth.go
 ├── modules/
 │   ├── user/
 │   │   ├── handler.go
@@ -173,14 +217,15 @@ gocatering/
 │       ├── repository.go
 │       ├── usecase.go
 │       └── route.go
-├── docker-compose.yml         # Postgres untuk dev lokal
+├── docker-compose.yml
 ├── go.mod
 ├── go.sum
 ├── .env.example
+├── LICENSE
 └── README.md
 ```
 
-Setiap modul mendaftarkan route-nya sendiri lewat `route.go` (misal `func RegisterRoutes(rg *gin.RouterGroup, h *Handler)`), lalu dipanggil satu per satu di `main.go`.
+Setiap modul bertanggung jawab terhadap domainnya sendiri dan mendaftarkan route melalui `route.go`.
 
 ---
 
@@ -189,186 +234,392 @@ Setiap modul mendaftarkan route-nya sendiri lewat `route.go` (misal `func Regist
 ### Prasyarat
 
 - [Go](https://go.dev/dl/) versi `1.26.3` atau lebih baru
-- [PostgreSQL](https://www.postgresql.org/download/) (atau Docker, jika menggunakan `docker-compose.yml`)
+- [PostgreSQL](https://www.postgresql.org/download/) atau Docker
 - [Git](https://git-scm.com/)
 
 ### Langkah-langkah
 
 1. **Clone repository**
 
-   ```bash
-   git clone git@github.com:aslamabdika18/gocatering.git
-   cd gocatering
-   ```
+```bash
+git clone git@github.com:aslamabdika18/gocatering.git
+cd gocatering
+```
 
-2. **Salin file environment**
+2. **Salin environment file**
 
-   ```bash
-   cp .env.example .env
-   ```
+```bash
+cp .env.example .env
+```
 
-   Sesuaikan nilai variabel di `.env` (lihat [Environment Variables](#-environment-variables)).
+3. **Sesuaikan `.env`**
 
-3. **Jalankan PostgreSQL** (opsional, via Docker)
+Isi koneksi PostgreSQL dan `JWT_SECRET`. Jika ingin membuat admin secara otomatis saat startup, isi juga `ADMIN_NAME`, `ADMIN_EMAIL`, dan `ADMIN_PASSWORD`.
 
-   ```bash
-   docker compose up -d
-   ```
+4. **Jalankan PostgreSQL**
 
-4. **Install dependency**
+Jika menggunakan Docker:
 
-   ```bash
-   go mod tidy
-   ```
+```bash
+docker compose up -d
+```
 
-5. **Jalankan aplikasi**
+5. **Install dependency**
 
-   ```bash
-   go run main.go
-   ```
+```bash
+go mod tidy
+```
 
-   Migration akan dijalankan otomatis saat aplikasi start. Server akan berjalan di `http://localhost:8080` (atau sesuai `PORT` di `.env`).
+6. **Jalankan aplikasi**
+
+Untuk development:
+
+```bash
+GIN_MODE=debug go run main.go
+```
+
+Untuk production:
+
+```bash
+GIN_MODE=release go run main.go
+```
+
+Aplikasi membaca `GIN_MODE` dari environment. Saat nilainya `release`, aplikasi mengaktifkan `gin.ReleaseMode`.
+
+Migration akan dijalankan otomatis saat aplikasi start.
+
+Default server:
+
+```text
+http://localhost:8080
+```
+
+atau mengikuti nilai `PORT`.
 
 ---
 
 ## 🔧 Environment Variables
 
-Buat file `.env` di root project dengan variabel berikut:
+Buat file `.env` di root project.
 
 ```env
-# Database
+# PostgreSQL
 PGHOST=localhost
 PGPORT=5432
-PGUSER=postgres
-PGPASSWORD=postgres
+PGUSER=gocatering
+PGPASSWORD=gocatering
 PGDATABASE=gocatering
 
-# Server
+# Application
 PORT=8080
+GIN_MODE=debug
 
 # JWT
-JWT_SECRET=your_jwt_secret_key
+JWT_SECRET=
+
+# Admin Bootstrap
+ADMIN_NAME=
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
 ```
 
-| Variable | Deskripsi | Contoh |
+| Variable | Deskripsi | Wajib |
 |---|---|---|
-| `PGHOST` | Host database PostgreSQL | `localhost` |
-| `PGPORT` | Port database PostgreSQL | `5432` |
-| `PGUSER` | Username database | `postgres` |
-| `PGPASSWORD` | Password database | `postgres` |
-| `PGDATABASE` | Nama database | `gocatering` |
-| `PORT` | Port aplikasi Go dijalankan | `8080` |
-| `JWT_SECRET` | Secret key untuk signing JWT token | `your_jwt_secret_key` |
+| `PGHOST` | Host PostgreSQL | Ya |
+| `PGPORT` | Port PostgreSQL | Ya |
+| `PGUSER` | Username PostgreSQL | Ya |
+| `PGPASSWORD` | Password PostgreSQL | Ya |
+| `PGDATABASE` | Nama database | Ya |
+| `PORT` | Port aplikasi | Ya |
+| `GIN_MODE` | Mode Gin, misalnya `debug` atau `release` | Tidak |
+| `JWT_SECRET` | Secret untuk signing dan validasi JWT | **Ya** |
+| `ADMIN_NAME` | Nama admin bootstrap | Opsional* |
+| `ADMIN_EMAIL` | Email admin bootstrap | Opsional* |
+| `ADMIN_PASSWORD` | Password admin bootstrap | Opsional* |
+
+> `*` Ketiga variable admin harus diisi bersama-sama. Jika semuanya kosong, admin bootstrap dilewati. Jika hanya sebagian yang diisi, aplikasi akan gagal melakukan bootstrap admin.
+
+### JWT Secret
+
+`JWT_SECRET` dibuat dan disimpan oleh operator/developer aplikasi, bukan oleh user.
+
+Gunakan secret random yang kuat, misalnya generate dengan:
+
+```bash
+openssl rand -base64 64
+```
+
+Jangan commit `.env` atau credential production ke repository.
 
 ---
 
 ## 🧬 Database Migration
 
-Migration dijalankan otomatis setiap aplikasi start, melalui `database.Migrate(db)` yang membaca file SQL pada folder `migrations/`. Pastikan koneksi database pada `.env` sudah benar sebelum menjalankan `go run main.go`.
+Migration dijalankan otomatis saat aplikasi start melalui:
+
+```go
+database.Migrate(db)
+```
+
+File migration berada di:
+
+```text
+database/sql_migrations/
+```
+
+Migration saat ini membuat tabel:
+
+- `users`
+- `categories`
+- `menu_items`
+- `orders`
+- `order_items`
+- `payment_methods`
 
 ---
 
-## 🔐 Autentikasi
+## 🔐 Autentikasi & Otorisasi
 
-API ini menggunakan **JWT (JSON Web Token)** untuk autentikasi:
+API menggunakan JWT untuk authentication dan role-based authorization.
 
-1. User melakukan register (`POST /api/users/register`) atau login (`POST /api/users/login`).
-2. Server mengembalikan `token` JWT setelah kredensial berhasil diverifikasi.
-3. Token tersebut disertakan pada header `Authorization` untuk mengakses endpoint yang terproteksi:
+### Register
 
-   ```
-   Authorization: Bearer <token>
-   ```
-
-4. Middleware JWT akan memvalidasi token dan role user (`admin` / `customer`) sebelum meneruskan request ke handler.
-
----
-
-## 📚 Dokumentasi API (Swagger)
-
-Dokumentasi interaktif tersedia melalui Swagger UI:
-
-```
-https://gocatering-production.up.railway.app/swagger/index.html
+```http
+POST /api/users/register
 ```
 
-> ⚠️ **Catatan:** URL di atas adalah placeholder/dummy. Ganti dengan URL Swagger hasil deploy sebenarnya sebelum publikasi.
+User yang melakukan register publik selalu mendapatkan role:
+
+```text
+customer
+```
+
+Client tidak dapat menentukan role admin melalui request.
+
+### Login
+
+```http
+POST /api/users/login
+```
+
+Setelah login berhasil, server mengembalikan JWT.
+
+Gunakan token pada request protected:
+
+```http
+Authorization: Bearer <token>
+```
+
+Middleware akan:
+
+1. Memeriksa Authorization header.
+2. Memvalidasi format Bearer token.
+3. Memvalidasi signature JWT.
+4. Memvalidasi token.
+5. Mengambil `user_id` dan `role` dari claims.
+6. Meneruskan informasi authentication ke handler.
+
+### Authorization
+
+Role yang tersedia:
+
+```text
+admin
+customer
+```
+
+Contoh:
+
+- Customer dapat membuat order.
+- Customer hanya dapat melihat order miliknya sendiri.
+- Admin dapat melihat semua order.
+- Admin dapat mengelola category, menu, dan payment method.
+- Admin dapat memperbarui status order.
+
+### Admin Bootstrap
+
+Admin pertama dapat dibuat melalui environment variables:
+
+```env
+ADMIN_NAME=Administrator
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=your-strong-password
+```
+
+Saat aplikasi start:
+
+```text
+migration
+   ↓
+admin bootstrap
+   ↓
+server
+```
+
+Jika email admin sudah ada, bootstrap tidak membuat akun baru.
+
+Admin bootstrap tidak tersedia sebagai endpoint publik.
 
 ---
 
 ## 📡 Daftar Endpoint
 
 ### Auth
+
 | Method | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| POST | `/api/users/register` | Registrasi user baru | Publik |
-| POST | `/api/users/login` | Login & ambil token JWT | Publik |
+| POST | `/api/users/register` | Registrasi customer baru | Publik |
+| POST | `/api/users/login` | Login & mendapatkan JWT | Publik |
 
 ### Category
+
 | Method | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| GET | `/api/categories` | List semua kategori | Semua |
-| GET | `/api/categories/:id` | Detail kategori | Semua |
+| GET | `/api/categories` | List semua kategori | Publik |
+| GET | `/api/categories/:id` | Detail kategori | Publik |
 | POST | `/api/categories` | Tambah kategori | Admin |
-| PUT | `/api/categories/:id` | Update kategori | Admin |
+| PATCH | `/api/categories/:id` | Update sebagian data kategori | Admin |
 | DELETE | `/api/categories/:id` | Hapus kategori | Admin |
 
-### Menu Item
+### Menu
+
 | Method | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| GET | `/api/menu-items` | List semua menu | Semua |
-| GET | `/api/menu-items/:id` | Detail menu | Semua |
-| POST | `/api/menu-items` | Tambah menu | Admin |
-| PUT | `/api/menu-items/:id` | Update menu | Admin |
-| DELETE | `/api/menu-items/:id` | Hapus menu | Admin |
+| GET | `/api/menus` | List semua menu | Publik |
+| GET | `/api/menus/:id` | Detail menu | Publik |
+| POST | `/api/menus` | Tambah menu | Admin |
+| PATCH | `/api/menus/:id` | Update sebagian data menu | Admin |
+| DELETE | `/api/menus/:id` | Hapus menu | Admin |
 
 ### Order
+
 | Method | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| POST | `/api/orders` | Buat order baru (+ order items) | Customer |
-| GET | `/api/orders` | List order (milik sendiri / semua jika admin) | Customer/Admin |
-| GET | `/api/orders/:id` | Detail order + item-nya | Customer/Admin |
-| PUT | `/api/orders/:id/status` | Update status order | Admin |
+| POST | `/api/orders` | Membuat order baru + order items | Customer |
+| GET | `/api/orders` | List order milik sendiri / semua jika admin | Customer/Admin |
+| GET | `/api/orders/:id` | Detail order + items | Customer/Admin |
+| PATCH | `/api/orders/:id/status` | Update status order | Admin |
+
+`user_id` untuk customer berasal dari JWT, bukan dari request body.
+
+### Route Protection
+
+Route dibagi menjadi dua kelompok:
+
+- **Public**: dapat diakses tanpa JWT, misalnya GET category/menu/payment method dan register/login.
+- **Protected**: membutuhkan `Authorization: Bearer <token>`.
+- Endpoint tertentu di dalam protected routes dibatasi lagi berdasarkan role.
 
 ### Payment Method
+
 | Method | Endpoint | Deskripsi | Akses |
 |---|---|---|---|
-| GET | `/api/payment-methods` | List metode pembayaran | Semua |
-| POST | `/api/payment-methods` | Tambah metode pembayaran | Admin |
-| PUT | `/api/payment-methods/:id` | Update metode pembayaran | Admin |
-| DELETE | `/api/payment-methods/:id` | Hapus metode pembayaran | Admin |
+| GET | `/api/payment-methods` | List payment method | Publik |
+| GET | `/api/payment-methods/:id` | Detail payment method | Publik |
+| POST | `/api/payment-methods` | Tambah payment method | Admin |
+| PATCH | `/api/payment-methods/:id` | Update sebagian data payment method | Admin |
+| DELETE | `/api/payment-methods/:id` | Hapus payment method | Admin |
+
+---
+
+## 📚 Dokumentasi API (Swagger)
+
+Dokumentasi interaktif API tersedia melalui Swagger UI:
+
+```text
+https://gocatering-production.up.railway.app/swagger/index.html
+```
+
+Swagger mendokumentasikan endpoint authentication, category, menu, order, dan payment method, termasuk kebutuhan authorization menggunakan JWT.
+
+Untuk endpoint protected, gunakan:
+
+```text
+Authorization: Bearer <token>
+```
 
 ---
 
 ## ☁️ Deployment
 
-API sudah ter-deploy dan dapat diakses secara publik di:
+GoCatering telah di-deploy ke Railway dan dapat diakses secara publik:
 
-```
+```text
 https://gocatering-production.up.railway.app
 ```
 
-> ⚠️ **Catatan:** URL di atas adalah placeholder/dummy. Ganti dengan URL Railway hasil deploy sebenarnya sebelum publikasi.
+Health check:
+
+```text
+GET https://gocatering-production.up.railway.app/health
+```
+
+Swagger:
+
+```text
+https://gocatering-production.up.railway.app/swagger/index.html
+```
+
+### Production Environment
+
+Environment production dikonfigurasi melalui Railway Variables.
+
+Minimal variable yang diperlukan:
+
+```text
+PGHOST
+PGPORT
+PGUSER
+PGPASSWORD
+PGDATABASE
+PORT
+GIN_MODE=release
+JWT_SECRET
+```
+
+Untuk membuat admin pertama kali:
+
+```text
+ADMIN_NAME
+ADMIN_EMAIL
+ADMIN_PASSWORD
+```
+
+Migration dan admin bootstrap dijalankan otomatis ketika aplikasi start.
+
+> `JWT_SECRET`, password database, dan password admin production tidak disimpan di repository.
+
+---
 
 ---
 
 ## 🗺️ Roadmap
 
-- [x] Autentikasi (register, login, JWT middleware)
-- [x] CRUD Kategori & Menu Item
-- [x] Order & Order Item dengan kalkulasi otomatis
+- [x] Application configuration
+- [x] PostgreSQL connection
+- [x] Database migration
+- [x] CRUD Category
+- [x] CRUD Menu
+- [x] Order & Order Item
+- [x] Stock validation & transaction
+- [x] Register & Login
+- [x] JWT authentication
+- [x] Role-based authorization
+- [x] Order ownership
 - [x] CRUD Payment Method
+- [x] Admin bootstrap
+- [x] End-to-end API testing
 - [x] Deployment ke Railway
-- [x] Dokumentasi Swagger
+- [x] Swagger / OpenAPI documentation
 - [ ] Payment gateway asli
-- [ ] Notifikasi (email/push)
+- [ ] Notifikasi email/push
 - [ ] Multi-tenant / multi-cabang katering
 
 ---
 
 ## 🤝 Kontribusi
 
-Project ini dibuat untuk keperluan pembelajaran (bootcamp). Saran dan masukan tetap terbuka melalui *issue* atau *pull request* di repository ini.
+Project ini dibuat untuk keperluan pembelajaran dan portfolio. Saran dan masukan dapat disampaikan melalui issue atau pull request.
 
 ---
 
@@ -381,5 +632,7 @@ Didistribusikan di bawah lisensi **MIT**. Lihat file `LICENSE` untuk informasi l
 ## 📬 Kontak
 
 **Aslam Abdika**
+
 GitHub: [@aslamabdika18](https://github.com/aslamabdika18)
+
 Repository: [gocatering](https://github.com/aslamabdika18/gocatering)
