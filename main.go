@@ -12,6 +12,7 @@ import (
 	"github.com/aslamabdika18/gocatering/modules/category"
 	"github.com/aslamabdika18/gocatering/modules/menu"
 	"github.com/aslamabdika18/gocatering/modules/order"
+	"github.com/aslamabdika18/gocatering/modules/payment"
 )
 
 func main() {
@@ -60,6 +61,10 @@ func main() {
 	order.RegisterRoutes(api, orderHandler)
 
 	// Register payment method routes
+	paymentRepository := payment.NewRepository(db)
+	paymentUsecase := payment.NewUsecase(paymentRepository)
+	paymentHandler := payment.NewHandler(paymentUsecase)
+	payment.RegisterRoutes(api, paymentHandler)
 
 	log.Printf("GoCatering running on :%s", cfg.Port)
 
