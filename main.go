@@ -10,6 +10,7 @@ import (
 	"github.com/aslamabdika18/gocatering/config"
 	"github.com/aslamabdika18/gocatering/database"
 	"github.com/aslamabdika18/gocatering/modules/category"
+	"github.com/aslamabdika18/gocatering/modules/menu"
 )
 
 func main() {
@@ -39,11 +40,20 @@ func main() {
 
 	api := router.Group("/api")
 
+	// Register category routes
 	categoryRepository := category.NewRepository(db)
 	categoryUsecase := category.NewUsecase(categoryRepository)
 	categoryHandler := category.NewHandler(categoryUsecase)
-
 	category.RegisterRoutes(api, categoryHandler)
+
+	// Register menu routes
+	menuRepository := menu.NewRepository(db)
+	menuUsecase := menu.NewUsecase(menuRepository)
+	menuHandler := menu.NewHandler(menuUsecase)
+	menu.RegisterRoutes(api, menuHandler)
+
+	// Register order routes
+	// Register payment method routes
 
 	log.Printf("GoCatering running on :%s", cfg.Port)
 

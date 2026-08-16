@@ -1,0 +1,173 @@
+package menu
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
+)
+
+type Handler struct {
+	usecase  *Usecase
+	validate *validator.Validate
+}
+
+func NewHandler(usecase *Usecase) *Handler {
+	return &Handler{
+		usecase:  usecase,
+		validate: validator.New(),
+	}
+}
+
+func (h *Handler) Create(c *gin.Context) {
+	var req CreateRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "invalid request body",
+		})
+		return
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "validation failed",
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	menu, err := h.usecase.Create(req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "failed to create menu",
+		})
+		return
+	}
+
+	c.JSON(http.StatusCreated, menu)
+}
+
+func (h *Handler) FindAll(c *gin.Context) {
+	menus, err := h.usecase.FindAll()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "failed to get menus",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, menus)
+}
+
+func (h *Handler) FindByID(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "invalid menu id",
+		})
+		return
+	}
+
+	menu, err := h.usecase.FindByID(id)
+	if errors.Is(err, ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"message": "menu not found",
+		})
+		return
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "failed to get menu",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, menu)
+}
+
+func (h *Handler) Update(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "invalid menu id",
+		})
+		return
+	}
+
+	var req UpdateRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "invalid request body",
+		})
+		return
+	}
+
+	if err := h.validate.Struct(req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "validation failed",
+			"error":   err.Error(),
+		})
+		return
+	}
+
+	if req.CategoryID == nil &&
+		req.Name == nil &&
+		req.Description == nil &&
+		req.Price == nil &&
+		req.Stock == nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "at least one field is required",
+		})
+		return
+	}
+
+	menu, err := h.usecase.Update(id, req)
+	if errors.Is(err, ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"message": "menu not found",
+		})
+		return
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "failed to update menu",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, menu)
+}
+
+func (h *Handler) Delete(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "invalid menu id",
+		})
+		return
+	}
+
+	err = h.usecase.Delete(id)
+
+	if errors.Is(err, ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{
+			"message": "menu not found",
+		})
+		return
+	}
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"message": "failed to delete menu",
+		})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
