@@ -7,8 +7,9 @@ import (
 )
 
 var (
-	ErrNotFound     = errors.New("order not found")
-	ErrMenuNotFound = errors.New("menu not found")
+	ErrNotFound          = errors.New("order not found")
+	ErrMenuNotFound      = errors.New("menu not found")
+	ErrInsufficientStock = errors.New("insufficient stock")
 )
 
 type Repository struct {
@@ -21,7 +22,7 @@ func NewRepository(db *sql.DB) *Repository {
 	}
 }
 
-func (r *Repository) Create(req CreateRequest) (*Order, error) {
+func (r *Repository) Create(userID int, req CreateRequest) (*Order, error) {
 	tx, err := r.db.Begin()
 	if err != nil {
 		return nil, fmt.Errorf("begin transaction: %w", err)
@@ -34,31 +35,42 @@ func (r *Repository) Create(req CreateRequest) (*Order, error) {
 	}()
 
 	order := &Order{
-		UserID: req.UserID,
+		UserID: userID,
 		Status: "pending",
 		Items:  make([]OrderItem, 0, len(req.Items)),
 	}
 
 	for _, itemReq := range req.Items {
 		var price int64
+		var stock int
 
 		const menuQuery = `
-			SELECT price
+			SELECT
+				price,
+				stock
 			FROM menu_items
 			WHERE id = $1
+			FOR UPDATE
 		`
 
 		err = tx.QueryRow(
 			menuQuery,
 			itemReq.MenuItemID,
-		).Scan(&price)
+		).Scan(
+			&price,
+			&stock,
+		)
 
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrMenuNotFound
 		}
 
 		if err != nil {
-			return nil, fmt.Errorf("find menu price: %w", err)
+			return nil, fmt.Errorf("find menu: %w", err)
+		}
+
+		if stock < itemReq.Qty {
+			return nil, ErrInsufficientStock
 		}
 
 		subtotal := price * int64(itemReq.Qty)
@@ -70,6 +82,24 @@ func (r *Repository) Create(req CreateRequest) (*Order, error) {
 			Qty:        itemReq.Qty,
 			Subtotal:   subtotal,
 		})
+
+		const updateStockQuery = `
+			UPDATE menu_items
+			SET
+				stock = stock - $1,
+				updated_at = NOW()
+			WHERE id = $2
+		`
+
+		_, err = tx.Exec(
+			updateStockQuery,
+			itemReq.Qty,
+			itemReq.MenuItemID,
+		)
+
+		if err != nil {
+			return nil, fmt.Errorf("update menu stock: %w", err)
+		}
 	}
 
 	const orderQuery = `
@@ -146,7 +176,7 @@ func (r *Repository) Create(req CreateRequest) (*Order, error) {
 	return order, nil
 }
 
-func (r *Repository) FindAll() ([]Order, error) {
+func (r *Repository) FindAll(userID int, role string) ([]Order, error) {
 	const query = `
 		SELECT
 			id,
@@ -157,10 +187,15 @@ func (r *Repository) FindAll() ([]Order, error) {
 			created_at,
 			updated_at
 		FROM orders
+		WHERE ($1 = 'admin' OR user_id = $2)
 		ORDER BY id
 	`
 
-	rows, err := r.db.Query(query)
+	rows, err := r.db.Query(
+		query,
+		role,
+		userID,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("find orders: %w", err)
 	}
@@ -195,7 +230,11 @@ func (r *Repository) FindAll() ([]Order, error) {
 	return orders, nil
 }
 
-func (r *Repository) FindByID(id int) (*Order, error) {
+func (r *Repository) FindByID(
+	id int,
+	userID int,
+	role string,
+) (*Order, error) {
 	const orderQuery = `
 		SELECT
 			id,
@@ -207,11 +246,17 @@ func (r *Repository) FindByID(id int) (*Order, error) {
 			updated_at
 		FROM orders
 		WHERE id = $1
+		  AND ($2 = 'admin' OR user_id = $3)
 	`
 
 	var order Order
 
-	err := r.db.QueryRow(orderQuery, id).Scan(
+	err := r.db.QueryRow(
+		orderQuery,
+		id,
+		role,
+		userID,
+	).Scan(
 		&order.ID,
 		&order.UserID,
 		&order.OrderDate,
@@ -243,7 +288,10 @@ func (r *Repository) FindByID(id int) (*Order, error) {
 		ORDER BY id
 	`
 
-	rows, err := r.db.Query(itemQuery, id)
+	rows, err := r.db.Query(
+		itemQuery,
+		id,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("find order items: %w", err)
 	}

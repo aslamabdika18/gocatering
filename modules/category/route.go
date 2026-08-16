@@ -1,13 +1,25 @@
 package category
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/gin-gonic/gin"
 
-func RegisterRoutes(router *gin.RouterGroup, handler *Handler) {
-	categories := router.Group("/categories")
+	"github.com/aslamabdika18/gocatering/middleware"
+)
 
-	categories.POST("", handler.Create)
-	categories.GET("", handler.FindAll)
-	categories.GET("/:id", handler.FindByID)
-	categories.PATCH("/:id", handler.Update)
-	categories.DELETE("/:id", handler.Delete)
+func RegisterRoutes(
+	public *gin.RouterGroup,
+	protected *gin.RouterGroup,
+	handler *Handler,
+) {
+	publicCategories := public.Group("/categories")
+
+	publicCategories.GET("", handler.FindAll)
+	publicCategories.GET("/:id", handler.FindByID)
+
+	adminCategories := protected.Group("/categories")
+	adminCategories.Use(middleware.RequireRole("admin"))
+
+	adminCategories.POST("", handler.Create)
+	adminCategories.PATCH("/:id", handler.Update)
+	adminCategories.DELETE("/:id", handler.Delete)
 }

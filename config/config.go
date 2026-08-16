@@ -1,9 +1,8 @@
 package config
 
 import (
+	"errors"
 	"os"
-
-	"github.com/joho/godotenv"
 )
 
 type Config struct {
@@ -15,12 +14,14 @@ type Config struct {
 
 	Port      string
 	JWTSecret string
+
+	AdminName     string
+	AdminEmail    string
+	AdminPassword string
 }
 
-func Load() *Config {
-	_ = godotenv.Load()
-
-	return &Config{
+func Load() (*Config, error) {
+	cfg := &Config{
 		PGHost:     os.Getenv("PGHOST"),
 		PGPort:     os.Getenv("PGPORT"),
 		PGUser:     os.Getenv("PGUSER"),
@@ -29,5 +30,15 @@ func Load() *Config {
 
 		Port:      os.Getenv("PORT"),
 		JWTSecret: os.Getenv("JWT_SECRET"),
+
+		AdminName:     os.Getenv("ADMIN_NAME"),
+		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
+		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 	}
+
+	if cfg.JWTSecret == "" {
+		return nil, errors.New("JWT_SECRET is required")
+	}
+
+	return cfg, nil
 }

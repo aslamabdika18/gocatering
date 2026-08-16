@@ -24,8 +24,7 @@ type OrderItem struct {
 }
 
 type CreateRequest struct {
-	UserID int               `json:"user_id" validate:"required,gt=0"`
-	Items  []CreateOrderItem `json:"items" validate:"required,min=1,dive"`
+	Items []CreateOrderItem `json:"items" validate:"required,min=1,dive"`
 }
 
 type CreateOrderItem struct {

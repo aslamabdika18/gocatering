@@ -1,13 +1,25 @@
 package payment
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/gin-gonic/gin"
 
-func RegisterRoutes(router *gin.RouterGroup, handler *Handler) {
-	paymentMethods := router.Group("/payment-methods")
+	"github.com/aslamabdika18/gocatering/middleware"
+)
 
-	paymentMethods.POST("", handler.Create)
-	paymentMethods.GET("", handler.FindAll)
-	paymentMethods.GET("/:id", handler.FindByID)
-	paymentMethods.PATCH("/:id", handler.Update)
-	paymentMethods.DELETE("/:id", handler.Delete)
+func RegisterRoutes(
+	public *gin.RouterGroup,
+	protected *gin.RouterGroup,
+	handler *Handler,
+) {
+	publicPaymentMethods := public.Group("/payment-methods")
+
+	publicPaymentMethods.GET("", handler.FindAll)
+	publicPaymentMethods.GET("/:id", handler.FindByID)
+
+	adminPaymentMethods := protected.Group("/payment-methods")
+	adminPaymentMethods.Use(middleware.RequireRole("admin"))
+
+	adminPaymentMethods.POST("", handler.Create)
+	adminPaymentMethods.PATCH("/:id", handler.Update)
+	adminPaymentMethods.DELETE("/:id", handler.Delete)
 }

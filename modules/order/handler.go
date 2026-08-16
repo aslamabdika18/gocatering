@@ -39,11 +39,26 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 
-	order, err := h.usecase.Create(req)
+	userID, _, ok := getAuthUser(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"message": "invalid user identity",
+		})
+		return
+	}
+
+	order, err := h.usecase.Create(userID, req)
 
 	if errors.Is(err, ErrMenuNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{
 			"message": "menu not found",
+		})
+		return
+	}
+
+	if errors.Is(err, ErrInsufficientStock) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"message": "insufficient stock",
 		})
 		return
 	}
@@ -59,7 +74,15 @@ func (h *Handler) Create(c *gin.Context) {
 }
 
 func (h *Handler) FindAll(c *gin.Context) {
-	orders, err := h.usecase.FindAll()
+	userID, role, ok := getAuthUser(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"message": "invalid user identity",
+		})
+		return
+	}
+
+	orders, err := h.usecase.FindAll(userID, role)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"message": "failed to get orders",
@@ -79,7 +102,19 @@ func (h *Handler) FindByID(c *gin.Context) {
 		return
 	}
 
-	order, err := h.usecase.FindByID(id)
+	userID, role, ok := getAuthUser(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"message": "invalid user identity",
+		})
+		return
+	}
+
+	order, err := h.usecase.FindByID(
+		id,
+		userID,
+		role,
+	)
 
 	if errors.Is(err, ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{
@@ -124,7 +159,10 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 		return
 	}
 
-	order, err := h.usecase.UpdateStatus(id, req.Status)
+	order, err := h.usecase.UpdateStatus(
+		id,
+		req.Status,
+	)
 
 	if errors.Is(err, ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{
@@ -141,4 +179,28 @@ func (h *Handler) UpdateStatus(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, order)
+}
+
+func getAuthUser(c *gin.Context) (int, string, bool) {
+	userIDValue, exists := c.Get("user_id")
+	if !exists {
+		return 0, "", false
+	}
+
+	userID, ok := userIDValue.(int)
+	if !ok {
+		return 0, "", false
+	}
+
+	roleValue, exists := c.Get("role")
+	if !exists {
+		return 0, "", false
+	}
+
+	role, ok := roleValue.(string)
+	if !ok {
+		return 0, "", false
+	}
+
+	return userID, role, true
 }

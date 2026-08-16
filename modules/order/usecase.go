@@ -10,18 +10,44 @@ func NewUsecase(repository *Repository) *Usecase {
 	}
 }
 
-func (u *Usecase) Create(req CreateRequest) (*Order, error) {
-	return u.repository.Create(req)
+func (u *Usecase) Create(
+	userID int,
+	req CreateRequest,
+) (*Order, error) {
+	return u.repository.Create(
+		userID,
+		req,
+	)
 }
 
-func (u *Usecase) FindAll() ([]Order, error) {
-	return u.repository.FindAll()
+func (u *Usecase) FindAll(
+	userID int,
+	role string,
+) ([]Order, error) {
+	return u.repository.FindAll(
+		userID,
+		role,
+	)
 }
 
-func (u *Usecase) FindByID(id int) (*Order, error) {
-	return u.repository.FindByID(id)
+func (u *Usecase) FindByID(
+	id int,
+	userID int,
+	role string,
+) (*Order, error) {
+	return u.repository.FindByID(
+		id,
+		userID,
+		role,
+	)
 }
 
-func (u *Usecase) UpdateStatus(id int, status string) (*Order, error) {
-	return u.repository.UpdateStatus(id, status)
+func (u *Usecase) UpdateStatus(
+	id int,
+	status string,
+) (*Order, error) {
+	return u.repository.UpdateStatus(
+		id,
+		status,
+	)
 }
